@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeBlaze AI</title>
+
+<style>
+body {
+  background: #0d0d0f;
+  color: #e8e6f0;
+  font-family: monospace;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.container {
+  width: 700px;
+}
+
+h1 {
+  text-align: center;
+  color: #a78bfa;
+}
+
+.text-box {
+  background: #161619;
+  padding: 20px;
+  border-radius: 10px;
+  margin: 20px 0;
+  line-height: 1.8;
+}
+
+.ch.pending { color: #555; }
+.ch.correct { color: #fff; }
+.ch.wrong { color: red; }
+.ch.current { border-bottom: 2px solid #a78bfa; }
+
+input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+  background: #1e1e24;
+  color: white;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px;
+  width: 100%;
+  background: #7c5cfc;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h1>🔥 TypeBlaze AI</h1>
+
+  <div>
+    <button class="diff-btn" data-d="easy">Easy</button>
+    <button class="diff-btn" data-d="medium">Medium</button>
+    <button class="diff-btn" data-d="hard">Hard</button>
+  </div>
+
+  <div class="text-box" id="text-box"></div>
+
+  <input id="typing-input" placeholder="Start typing..." />
+
+  <button id="restart-btn">Restart</button>
+</div>
+
+<script>
+let difficulty = 'easy';
+
+// 🔒 Anti-cheat
+const input = document.getElementById('typing-input');
+input.addEventListener("paste", e => e.preventDefault());
+input.addEventListener("copy", e => e.preventDefault());
+input.addEventListener("cut", e => e.preventDefault());
+
+// API call
+async function getAIText() {
+  try {
+    const res = await fetch("api.php?difficulty=" + difficulty);
+    const data = await res.json();
+    return data.candidates[0].content.parts[0].text.trim();
+  } catch {
+    return "Error loading AI text...";
+  }
+}
+
+// State
+let chars = [], typed = [], pos = 0;
+let totalTyped = 0, wrongTotal = 0, errCount = 0;
+let started = false, finished = false;
+
+// Elements
+const textBox = document.getElementById('text-box');
+const restartBtn = document.getElementById('restart-btn');
+
+// Build text
+async function buildText() {
+  textBox.innerHTML = "⏳ Loading AI text...";
+  const sentence = await getAIText();
+
+  chars = sentence.split('');
+  typed = new Array(chars.length).fill(null);
+  textBox.innerHTML = '';
+
+  chars.forEach((c, i) => {
+    const sp = document.createElement('span');
+    sp.className = 'ch pending' + (i === 0 ? ' current' : '');
+    sp.textContent = c;
+    sp.dataset.i = i;
+    textBox.appendChild(sp);
+  });
+}
+
+// Reset
+async function reset() {
+  pos = 0;
+  totalTyped = 0;
+  wrongTotal = 0;
+  errCount = 0;
+  started = false;
+  finished = false;
+
+  input.value = '';
+  input.disabled = false;
+
+  await buildText();
+}
+
+// Helper
+const getSpan = i => textBox.querySelector(`[data-i="${i}"]`);
+
+// Typing
+input.addEventListener('input', () => {
+  if (finished) return;
+
+  const val = input.value;
+  const lastChar = val.slice(-1);
+
+  if (pos >= chars.length) return;
+
+  const correct = lastChar === chars[pos];
+  typed[pos] = correct;
+
+  totalTyped++;
+  if (!correct) {
+    wrongTotal++;
+    errCount++;
+  }
+
+  const sp = getSpan(pos);
+  if (sp) sp.className = 'ch ' + (correct ? 'correct' : 'wrong');
+
+  pos++;
+
+  if (pos < chars.length) {
+    const ns = getSpan(pos);
+    if (ns) ns.classList.add('current');
+  } else {
+    finishTest();
+  }
+});
+
+// Finish
+function finishTest() {
+  finished = true;
+  input.disabled = true;
+
+  const accuracy = totalTyped > 0
+    ? Math.round((1 - wrongTotal / totalTyped) * 100)
+    : 100;
+
+  alert(`🎯 Done!\nAccuracy: ${accuracy}%\nErrors: ${errCount}`);
+}
+
+// Restart
+restartBtn.addEventListener('click', reset);
+
+// Difficulty
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    difficulty = btn.dataset.d;
+    reset();
+  });
+});
+
+// Init
+reset();
+</script>
+
+</body>
+</html>
